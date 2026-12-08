@@ -1,0 +1,66 @@
+---
+title: "Heart Disease Detection"
+format: html
+---
+
+## Loading packages
+
+```{python}
+import pandas as pd
+import matplotlib.pyplot as plt
+import imblearn
+# import xgboost as xgb
+```
+
+## Exploring the data
+
+```{python}
+# Loading the data
+data = pd.read_csv("heart_data.csv") # 2283 rows, 14 columns
+
+# Dropping the source column
+data = data.drop(columns = ["source"])
+
+# Checking for missing values
+# NOTE: the most missing values occur in ca (1672) and thal (1547)
+# TODO: handle missing values
+# print(data.isnull().sum())
+
+# Checking for duplicates
+# print(data.duplicated().sum()) # 0
+
+# Viewing parts of the data
+# print(data.head())
+# print(data.describe())
+# print(data["oldpeak"].unique())
+# print(data["oldpeak"].min())
+# print(data["oldpeak"].max())
+
+# Dropping near-constant features
+# TODO: VarianceThreshold
+
+# Creating histograms/boxplots of the continuous features to check for outliers
+# TODO
+
+# Creating a bar chart of the proportion of 1s (and sample size n) for each level of a categorical predictor
+# TODO
+
+# Conducting Pearson chi-square tests for categorical predictors
+# This tests independence between non-negative numerical or categorical features and a binary target
+# TODO
+
+# Creating a correlation matrix of the continuous features only to check for multicollinearity
+# TODO
+```
+
+## Modeling the data
+
+```{python}
+# Modeling the data using XGBoost
+# TODO
+
+# Modeling the data using Random Forests
+# TODO
+
+# Evaluating the models
+```
