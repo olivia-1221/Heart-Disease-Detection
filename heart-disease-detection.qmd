@@ -1,22 +1,25 @@
 ---
 title: "Heart Disease Detection"
 format: html
-execute:
-  freeze: auto
+jupyter: python3
 ---
 
 ## Loading packages
 
 ```{python}
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+from scipy.stats import chisquare
 # import xgboost as xgb
 ```
 
 ## Cleaning the data
 
-The columns with the most missing values are `ca` (1672 rows) and `thal` (1547 rows). A few other columns have missing values too.
+In the original dataset, everything was of type `float64` except for `age`, `sex`, `cp`, and `target`, which were `int64`. I converted the 4 binary variables into booleans and the 5 categorical variables into category data types. The 5 variables left are numerical (4 are integers and one is a double) so they're kept as `float64`. Note that standard NumPy `int64` can't store missing values so I kept them as `float64`.
+
+Next, I checked for missing values. The columns with the most missing values are `ca` (1672 missing values) and `thal` (1547 missing values). A few other columns have missing values too but less of them. TODO: these need to be handled!
 
 ```{python}
 # Loading the data
@@ -32,70 +35,85 @@ data = data.drop(columns = ["source"])
 # print(data.isnull().sum()) # it's column-dependent
 
 # Checking data types
-print(data.dtypes) # everything is float64 except for age, sex, cp, and target, which are int64
+# print(data.dtypes)
 
 # Converting binary variables into booleans
 binary_columns = ["target", "sex", "exang", "fbs"]
 data[binary_columns] = data[binary_columns].astype("boolean")
 
 # Converting categorical variables to categories
-cat_columns = ["cp", "thal", "slope", "restecg", "ca"]
-data[cat_columns] = data[cat_columns].astype("category")
-
-# Checking data types again
-print(data.dtypes)
+categorical_columns = ["cp", "thal", "slope", "restecg", "ca"]
+data[categorical_columns] = data[categorical_columns].astype("category")
 ```
 
 ## Exploring the data
 
+TODO: explain what each variable means
+
+### Examining variables individually
+
 The target variable is balanced (54% are 1s) whereas the binary predictor variables are less balanced --- 76% of `sex` are 1s, 35% of `exang` are 1s, and 19% of `fbs` are 1s --- but that doesn't matter as much because binary classification methods can usually handle imbalanced predictors better than an imbalanced target.
 
-As for the 5 continuous variables, there aren't outliers visible in the histograms at least. Cholesterol might need have a few very large values between 500 and 600... More investigation is needed to determine which values are reasonable for each variable in terms of their health meaning.
+As for the 5 continuous variables, there aren't outliers visible in the histograms, but cholesterol might need have a few very large values between 500 and 600... More investigation is needed to determine which values are reasonable for each variable in terms of their meaning in health.
 
 ```{python}
-# Viewing the proportions of 1s for the 3 binary variables
+# Seeing the proportions of 1s for the 4 binary variables
 # print(data["target"].mean()) # 0.54
 # print(data["sex"].mean()) # 0.76
 # print(data["exang"].mean()) # 0.35
 # print(data["fbs"].mean()) # 0.19
 
-# Viewing the distribution of values for the 6 categorical features
-# TODO: bar plots
+# Creating bar plots to view the distribution of values for the 5 categorical features
+fig, axes = plt.subplots(nrows = 2, ncols = 3, figsize = (14, 9))
+axes = axes.flatten()
+for i, column in enumerate(categorical_columns):
+    sns.countplot(data, y = column,
+                order = data[column].value_counts().index,
+                ax = axes[i], palette = "viridis", hue = column, legend = False)
+    axes[i].set_title(f"Distribution of {column}")
+    axes[i].set_xlabel("Count")
+```
 
+```{python}
 # Creating histograms of the 5 continuous features to check for outliers
-data.hist(bins = 20, figsize = (10, 8), grid = False) # edgecolor = "black"
+data.hist(bins = 20, layout = (2, 3), figsize = (10, 8), grid = False)
+plt.title("Distribution of Continuous Features")
 plt.tight_layout()
 plt.show()
 ```
 
-```{python}
-# Conducting Pearson chi-square tests between the target variable and categorical features
-# to test independence between non-negative numerical or categorical features and a binary target
-# TODO
+### Examining relationships between predictors
 
-# Creating a correlation matrix of the continuous features only to check for multicollinearity
+```{python}
+# Creating a correlation matrix of continuous features to check for multicollinearity
 
 # Filtering only for numerical variables
-numeric_data = data.select_dtypes(include = ['float64', 'int64'])
-# 3. Compute the correlation matrix
+numeric_data = data.select_dtypes(include = ["float64", "int64"])
+# Making the correlation matrix
 corr_matrix = numeric_data.corr()
 # Masking the upper triangle to avoid duplicate mirror values
-# mask = np.triu(np.ones_like(corr_matrix, dtype = bool))
+mask = np.triu(np.ones_like(corr_matrix, dtype = bool), k = 1)
 # Plotting the heatmap
-plt.figure(figsize=(8, 6))
+plt.figure(figsize = (8, 6))
 sns.heatmap(corr_matrix,
             mask = mask,
-            annot = True, # correlation numbers inside cells
-            fmt = '.2f', # 2 decimal places
-            cmap = 'coolwarm', # diverging palette (blue = negative, red = positive)
+            annot = True, # numbers inside cells
+            fmt = ".2f", # 2 decimal places
+            cmap = "coolwarm", # diverging palette
             vmin = -1, vmax = 1, # fixing color scale bounds from -1 to 1
             center = 0, # the neutral color is 0
             square = True, # square cells
             linewidths = 0.5) # gridlines between cells
-
-plt.title("Correlation Matrix (float64 & int64)")
+plt.title("Heatmap of Correlation Matrix")
 plt.tight_layout()
 plt.show()
+```
+
+### Examining relationships between the target variable and predictors
+```{python}
+# Conducting Pearson chi-square tests between the target variable and categorical features
+# to test independence between the target and non-negative numerical or categorical features
+# TODO
 ```
 
 ## Modeling the data
@@ -106,14 +124,11 @@ plt.show()
 
 # Modeling the target using Random Forests
 # TODO
-
-# Evaluating the models (to choose a model)
-# TODO
 ```
 
 ## Evaluating the models
 
 ```{python}
-# Evaluating the models (to choose a model)
+# Evaluating the models
 # TODO
 ```
