@@ -1,6 +1,8 @@
 ---
 title: "Heart Disease Detection"
 format: html
+execute:
+  freeze: auto
 ---
 
 ## Loading packages
@@ -8,59 +10,110 @@ format: html
 ```{python}
 import pandas as pd
 import matplotlib.pyplot as plt
-import imblearn
+import seaborn as sns
 # import xgboost as xgb
 ```
 
-## Exploring the data
+## Cleaning the data
+
+The columns with the most missing values are `ca` (1672 rows) and `thal` (1547 rows). A few other columns have missing values too.
 
 ```{python}
 # Loading the data
-data = pd.read_csv("heart_data.csv") # 2283 rows, 14 columns
+data = pd.read_csv("heart_data.csv") # 2283 rows
 
 # Dropping the source column
 data = data.drop(columns = ["source"])
 
-# Checking for missing values
-# NOTE: the most missing values occur in ca (1672) and thal (1547)
-# TODO: handle missing values
-# print(data.isnull().sum())
-
-# Checking for duplicates
+# Checking for duplicated rows
 # print(data.duplicated().sum()) # 0
 
-# Viewing parts of the data
-# print(data.head())
-# print(data.describe())
-# print(data["oldpeak"].unique())
-# print(data["oldpeak"].min())
-# print(data["oldpeak"].max())
+# Checking for missing values
+# print(data.isnull().sum()) # it's column-dependent
 
-# Dropping near-constant features
-# TODO: VarianceThreshold
+# Checking data types
+print(data.dtypes) # everything is float64 except for age, sex, cp, and target, which are int64
 
-# Creating histograms/boxplots of the continuous features to check for outliers
-# TODO
+# Converting binary variables into booleans
+binary_columns = ["target", "sex", "exang", "fbs"]
+data[binary_columns] = data[binary_columns].astype("boolean")
 
-# Creating a bar chart of the proportion of 1s (and sample size n) for each level of a categorical predictor
-# TODO
+# Converting categorical variables to categories
+cat_columns = ["cp", "thal", "slope", "restecg", "ca"]
+data[cat_columns] = data[cat_columns].astype("category")
 
-# Conducting Pearson chi-square tests for categorical predictors
-# This tests independence between non-negative numerical or categorical features and a binary target
+# Checking data types again
+print(data.dtypes)
+```
+
+## Exploring the data
+
+The target variable is balanced (54% are 1s) whereas the binary predictor variables are less balanced --- 76% of `sex` are 1s, 35% of `exang` are 1s, and 19% of `fbs` are 1s --- but that doesn't matter as much because binary classification methods can usually handle imbalanced predictors better than an imbalanced target.
+
+As for the 5 continuous variables, there aren't outliers visible in the histograms at least. Cholesterol might need have a few very large values between 500 and 600... More investigation is needed to determine which values are reasonable for each variable in terms of their health meaning.
+
+```{python}
+# Viewing the proportions of 1s for the 3 binary variables
+# print(data["target"].mean()) # 0.54
+# print(data["sex"].mean()) # 0.76
+# print(data["exang"].mean()) # 0.35
+# print(data["fbs"].mean()) # 0.19
+
+# Viewing the distribution of values for the 6 categorical features
+# TODO: bar plots
+
+# Creating histograms of the 5 continuous features to check for outliers
+data.hist(bins = 20, figsize = (10, 8), grid = False) # edgecolor = "black"
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+# Conducting Pearson chi-square tests between the target variable and categorical features
+# to test independence between non-negative numerical or categorical features and a binary target
 # TODO
 
 # Creating a correlation matrix of the continuous features only to check for multicollinearity
-# TODO
+
+# Filtering only for numerical variables
+numeric_data = data.select_dtypes(include = ['float64', 'int64'])
+# 3. Compute the correlation matrix
+corr_matrix = numeric_data.corr()
+# Masking the upper triangle to avoid duplicate mirror values
+# mask = np.triu(np.ones_like(corr_matrix, dtype = bool))
+# Plotting the heatmap
+plt.figure(figsize=(8, 6))
+sns.heatmap(corr_matrix,
+            mask = mask,
+            annot = True, # correlation numbers inside cells
+            fmt = '.2f', # 2 decimal places
+            cmap = 'coolwarm', # diverging palette (blue = negative, red = positive)
+            vmin = -1, vmax = 1, # fixing color scale bounds from -1 to 1
+            center = 0, # the neutral color is 0
+            square = True, # square cells
+            linewidths = 0.5) # gridlines between cells
+
+plt.title("Correlation Matrix (float64 & int64)")
+plt.tight_layout()
+plt.show()
 ```
 
 ## Modeling the data
 
 ```{python}
-# Modeling the data using XGBoost
+# Modeling the target using XGBoost
 # TODO
 
-# Modeling the data using Random Forests
+# Modeling the target using Random Forests
 # TODO
 
-# Evaluating the models
+# Evaluating the models (to choose a model)
+# TODO
+```
+
+## Evaluating the models
+
+```{python}
+# Evaluating the models (to choose a model)
+# TODO
 ```
