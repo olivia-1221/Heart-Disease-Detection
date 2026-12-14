@@ -11,124 +11,362 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from scipy.stats import chisquare
-# import xgboost as xgb
+# from scipy.stats import chisquare
+from scipy.stats import chi2_contingency
+from sklearn.feature_selection import f_classif
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, recall_score, roc_auc_score, classification_report
+import xgboost as xgb
+from xgboost import XGBClassifier
+# !pip install "numpy<2.0"
+# %pip install shap
+import shap
 ```
+
+## Defining the data
+
+The main dataset was the result of merging several datasets from different sources, particularly 4 datasets from the UCI Machine Learn Repository, collected from Cleveland, Hungary, Switzerland, and Long Beach (`uci_multi_cleveland`, `uci_multi_hungary`, `uci_multi_switzerland`, and `uci_multi_va long beach`), and 3 Kaggle datasets (`fedesoriano_heart`, `kaggle_heart_1025`, and `heart_disease_1048`).
+
+Note that the description of the main dataset didn't specify which Kaggle pages that `kaggle_heart_1025` and `heart_disease_1048` are from; however, they're just different variations of the same heart dataset, sourced from the UCI Machine Learn Repository. The creator of the main dataset merged them all together for comprehensiveness then removed duplicate observations. (In the next section, I further clean this main dataset.)
+
+There are 2283 distinct observations in the main dataset. 
+
+Here are descriptions of the 15 variables:
+
+- `target` - whether the patient has heart disease
+- `age` - the patient's age
+- `sex` - the patient's sex
+- `exang` - whether the patient experienced exercise-induced angina, where angina means chest pain
+- `fbs` - whether the patient had high fasting blood sugar (>120 mg/dL)
+- `cp` - the patient's chest pain, categorized into 4 levels of decreasing severity: (1) Typical Angina, (2) Atypical Angina, (3) Non-Anginal Pain, and (4) Asymptomatic
+- `thal` - the patient's thalassemia result, categorized into 3 levels: (1) Normal, (2) Fixed Defect, and (3) Reversible Defect
+- `slope` - the patient's ST segment slope during stress test from ECG, categorized into 3 levels: (1) Upsloping (usually normal), (2) Flat (normal), and (3) Downsloping (worst)
+- `restecg` - the patient's resting ECG reading, categorized into 3 levels: (1) Normal, (2) ST-T Abnormality, and (3) LV Hypertrophy
+- `ca` - the amount of major coronary arteries visible in fluoroscopy as a category
+- `trestbps` - the patient's resting blood pressure on hospital admission
+- `chol` - the patient's serum cholesterol in mg/dl
+- `thalach` - the patient's maximum heart rate during a stress test
+- `oldpeak` - the patient's ST depression induced by exercise relative to rest
+
+Notes on the acronyms and medical terminology:
+
+- An ECG is an electrocardiogram, a graph of a heart's electrical activity.
+- An ST is the stretch between the end of the S wave and the start of the T wave in an ECG. A flat ST segment usually means normal recovery between beats.
+- ST depression occurs when the ST segment is below the baseline and may indicate heart issues.
+- ST-T abnormality is finding unusual shifts in the ST segment.
+- LV hypertrophy is a thickening of the muscle walls of the heart's main pumping chamber, the left ventricle.
+- Fluoroscopy is an X-ray imaging technique that can view blood flow.
 
 ## Cleaning the data
 
-In the original dataset, everything was of type `float64` except for `age`, `sex`, `cp`, and `target`, which were `int64`. I converted the 4 binary variables into booleans and the 5 categorical variables into category data types. The 5 variables left are numerical (4 are integers and one is a double) so they're kept as `float64`. Note that standard NumPy `int64` can't store missing values so I kept them as `float64`.
+There are 2283 distinct observations in the dataset with no duplicates.
 
-Next, I checked for missing values. The columns with the most missing values are `ca` (1672 missing values) and `thal` (1547 missing values). A few other columns have missing values too but less of them. TODO: these need to be handled!
+In the dataset, every variable is of type `float64` except for `age`, `sex`, `cp`, and `target`, which were `int64`. I convert the 4 binary variables into booleans and the 5 categorical variables into category data types. The 5 variables left are numerical (4 are integers and one is a double) so they're kept as `float64`. Note that standard NumPy `int64` can't store missing values so I kept them as `float64`.
 
 ```{python}
 # Loading the data
 data = pd.read_csv("heart_data.csv") # 2283 rows
 
-# Dropping the source column
-data = data.drop(columns = ["source"])
-
 # Checking for duplicated rows
 # print(data.duplicated().sum()) # 0
 
-# Checking for missing values
-# print(data.isnull().sum()) # it's column-dependent
-
-# Checking data types
-# print(data.dtypes)
-
-# Converting binary variables into booleans
+# Converting binary variables to booleans
 binary_columns = ["target", "sex", "exang", "fbs"]
 data[binary_columns] = data[binary_columns].astype("boolean")
 
 # Converting categorical variables to categories
 categorical_columns = ["cp", "thal", "slope", "restecg", "ca"]
 data[categorical_columns] = data[categorical_columns].astype("category")
+
+# Checking data types
+# print(data.dtypes)
 ```
 
-## Exploring the data
+To start cleaning the data, the 0s in `slope` and `restecg` actually represent missing values, and 4 is an invalid value in `ca`, so I convert these into NaNs.
 
-TODO: explain what each variable means
+```{python}
+data["slope"] = data["slope"].astype("float").replace({0: np.nan}).astype("category")
+data["restecg"] = data["restecg"].astype("float").replace({0: np.nan}).astype("category")
+data["ca"] = data["ca"].astype("float").replace({4: np.nan}).astype("category")
+```
 
-### Examining variables individually
+For thalassemia, a fixed defect (Level 2) means that there's a permanent scar and no blood flow, whereas a reversible defect (Level 3) means that there's reduced blood flow under stress. Normal thalassemia is Level 1, which means that the levels aren't in an order of increasing severity; however, I chose not to reorder them, to keep in accordance with the data in its widely used form and because they aren't going to be interpreted as ordinal categories anyway.
+
+Moreover, since the dataset is made up of different sources, the thalassemia column has disparities in the encoding values:
+
+- `fedesoriano_heart` [NaN]
+- `heart_disease_1048` [NaN]
+- `kaggle_heart_1025` [0.0, 1.0, 2.0, 3.0]
+- `uci_multi_cleveland` [NaN, 3.0, 6.0, 7.0]
+- `uci_multi_hungary` [NaN, 3.0, 6.0, 7.0]
+- `uci_multi_switzerland` [NaN, 3.0, 6.0, 7.0]
+- `uci_multi_va_long_beach` [NaN, 3.0, 6.0, 7.0]
+
+In the UCI data, 3 means there's no defect (it should be 1), 6 means there's a fixed defect (it should be 2), and 7 means there's a reversible defect (it should be 3) so I convert the UCI data into this common scheme. I also convert rows in `kaggle_heart_1025` that are 0s into NaNs since they represent missing values.
+
+```{python}
+# Turning 0s into NaNs, 3s into 1s, 6s into 2s, and 7s into 3s
+data["thal"] = data["thal"].astype(float).replace({0: np.nan, 3: 1, 6: 2, 7: 3}).astype("category")
+
+# Dropping the source column
+data = data.drop(columns = ["source"])
+```
+
+Additionally, note that `ca` is kept as categorical even though the numbers are direct measures because each level of it is discrete.
+
+Lastly, I check the distribution of missing values. The columns with the most missing values are `ca` (1672 missing values) and `thal` (1547 missing values). A few other columns have missing values too, though less of them. However, XGBoost handles natively missing values by default so I'm letting them be.
+
+```{python}
+# Viewing the distribution of missing values
+print(data.isna().sum())
+```
+
+### Examining individual variables
 
 The target variable is balanced (54% are 1s) whereas the binary predictor variables are less balanced --- 76% of `sex` are 1s, 35% of `exang` are 1s, and 19% of `fbs` are 1s --- but that doesn't matter as much because binary classification methods can usually handle imbalanced predictors better than an imbalanced target.
 
-As for the 5 continuous variables, there aren't outliers visible in the histograms, but cholesterol might need have a few very large values between 500 and 600... More investigation is needed to determine which values are reasonable for each variable in terms of their meaning in health.
-
 ```{python}
-# Seeing the proportions of 1s for the 4 binary variables
+# Getting the proportions of 1s for the 4 binary variables
 # print(data["target"].mean()) # 0.54
 # print(data["sex"].mean()) # 0.76
 # print(data["exang"].mean()) # 0.35
 # print(data["fbs"].mean()) # 0.19
+```
 
+As for the categorical variables, there aren't constant variables with low variance which wouldn't be useful for modeling.
+
+```{python}
 # Creating bar plots to view the distribution of values for the 5 categorical features
+
+# TODO: why do some have decimal points?
+# TODO: order the categories to be in increasing order for readability
+# TODO: maybe include bars for missing values
+
+# Getting the figures and axes
 fig, axes = plt.subplots(nrows = 2, ncols = 3, figsize = (14, 9))
+# FLattening the axes in the layout grid
 axes = axes.flatten()
+# Iterating over the categorical columns
 for i, column in enumerate(categorical_columns):
+    # Plotting one plot per column
     sns.countplot(data, y = column,
                 order = data[column].value_counts().index,
                 ax = axes[i], palette = "viridis", hue = column, legend = False)
+    # Setting titles and labels
     axes[i].set_title(f"Distribution of {column}")
     axes[i].set_xlabel("Count")
+# Hiding the one unused subplot slot
+for ax in axes[len(categorical_columns) :]:
+    ax.set_visible(False)
 ```
+
+There aren't any unusual values in these graphs.
+
+As for the 5 continuous variables, there aren't outliers visible in the histograms, but cholesterol has a few very large values between 500 and 600...
 
 ```{python}
 # Creating histograms of the 5 continuous features to check for outliers
-data.hist(bins = 20, layout = (2, 3), figsize = (10, 8), grid = False)
-plt.title("Distribution of Continuous Features")
+data.hist(bins = 20, layout = (3, 2), figsize = (10, 8), grid = False)
+# Setting the title and layout
 plt.tight_layout()
 plt.show()
 ```
 
+TODO: More investigation is needed to determine which values are reasonable for each variable in terms of their meaning in health... So I researched the reasonable range of these variables to check for outliers... TODO: what does a negative ST depression mean?
+
 ### Examining relationships between predictors
+
+In this correlation matrix of continuous predictors, the largest linear correlation of -0.36 occurs between `age` and `thalach`, which doesn't indicate multicollinearity since it's not larger than a benchmark value of 0.60. The next-largest correlation is 0.27, which is between `age` and `trestbps`.
 
 ```{python}
 # Creating a correlation matrix of continuous features to check for multicollinearity
+
+# TODO: enlargen the font size of the numbers
+# TODO: get rid of the comment below the figure
 
 # Filtering only for numerical variables
 numeric_data = data.select_dtypes(include = ["float64", "int64"])
 # Making the correlation matrix
 corr_matrix = numeric_data.corr()
-# Masking the upper triangle to avoid duplicate mirror values
+# Creating a mask for the upper triangle to avoid mirror values
 mask = np.triu(np.ones_like(corr_matrix, dtype = bool), k = 1)
 # Plotting the heatmap
-plt.figure(figsize = (8, 6))
 sns.heatmap(corr_matrix,
-            mask = mask,
+            mask = mask, # masking the upper triangle
             annot = True, # numbers inside cells
             fmt = ".2f", # 2 decimal places
             cmap = "coolwarm", # diverging palette
-            vmin = -1, vmax = 1, # fixing color scale bounds from -1 to 1
-            center = 0, # the neutral color is 0
+            vmin = -1, vmax = 1, # fixing color scale bounds as [-1, 1]
+            center = 0, # neutral color is 0
             square = True, # square cells
             linewidths = 0.5) # gridlines between cells
+# Setting the title and layout
 plt.title("Heatmap of Correlation Matrix")
+plt.figure(figsize = (8, 6))
 plt.tight_layout()
 plt.show()
 ```
 
-### Examining relationships between the target variable and predictors
+### Examining relationships between the predictors and heart disease
+
+I conduct Chi-Squared tests between heart disease and categorical features to test for independence.
+
 ```{python}
-# Conducting Pearson chi-square tests between the target variable and categorical features
-# to test independence between the target and non-negative numerical or categorical features
+# Running a Chi-Squared test on every categorical feature
+results = []
+for column in categorical_columns:
+    contingency_table = pd.crosstab(data[column], data["target"])
+    # Extracting the results
+    chi2, p_val, dof, _ = chi2_contingency(contingency_table)
+    # Appending the results to the results list
+    results.append({
+        "Feature": column,
+        "Chi2 Statistic": round(chi2, 4),
+        "P-Value": round(p_val, 4),
+        "Significance (p < 0.05)": p_val < 0.05
+    })
+
+# Viewing the results sorted by p-value
+print(pd.DataFrame(results).sort_values(by = "P-Value"))
+```
+
+From this output, we see that the only non-significant categorical variable is `ca`.
+
+Let's visualize this in a graph:
+
+```{python}
 # TODO
 ```
 
-## Modeling the data
+I also conduct some ANOVA tests between heart disease and continuous features to test for independence.
 
 ```{python}
-# Modeling the target using XGBoost
-# TODO
+#| eval: false
+# Running an ANOVA test on every continuous feature
 
-# Modeling the target using Random Forests
-# TODO
+# TODO: fix this
+
+continuous_columns = ["age", "trestbps", "chol", "thalach", "oldpeak"]
+f_values, p_values = f_classif(data[continuous_columns], data["target"])
+
+# Viewing the results sorted by p-value
+results = pd.DataFrame({
+    "Feature": X.columns,
+    "F_Score": f_values,
+    "P-Value": p_values
+})
+print(results).sort_values(by = "P-Value")
 ```
 
-## Evaluating the models
+Note that since XGBoost in particular naturally splits on informative features, this feature selection process is more for inferential purposes than modeling purposes.
+
+In the next section, I try 3 different ways of modeling the data.
+
+## Modeling the data using XGBoost
 
 ```{python}
-# Evaluating the models
-# TODO
+#| eval: false
+# Modeling heart disease using XGBoost
+
+# Separating features (X) and the target variable (y)
+X = data.drop(columns = ["target"])
+y = data["target"]
+
+# Splitting the data into training and testing sets
+# stratify = y ensures both splits keep the same ratio of 0s and 1s
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size = 0.2, random_state = 42, stratify = y)
+
+# Creating the model
+model = xgb.XGBClassifier(objective = "binary:logistic",
+                        eval_metric = "logloss",
+                        n_estimators = 100,
+                        learning_rate = 0.1,
+                        max_depth = 4, # maximum depth of a tree
+                        random_state = 42, # for reproducible results
+                        enable_categorical = True)
+
+# Fitting the model on the training data
+model.fit(X_train, y_train)
+
+# Making both binary and probability predictions
+y_pred = model.predict(X_test)
+y_prob = model.predict_proba(X_test)[:, 1]
+
+# Evaluating performance
+print(f'Accuracy: {accuracy_score(y_test, y_pred):.2f}')
+print(f"Recall:  {recall_score(y_test, y_pred):.2f}")
+print(f'ROC-AUC:  {roc_auc_score(y_test, y_prob):.2f}')
+print('\nClassification Report:\n', classification_report(y_test, y_pred))
+```
+
+## Modeling the data using Random Forest
+
+```{python}
+#| eval: false
+# Modeling heart disease using Random Forest
+
+# Converting categorical features to numeric if the data has text columns
+# TODO: optional
+# X = pd.get_dummies(X, drop_first = True)
+
+# Creating the model
+rf_model = RandomForestClassifier(n_estimators = 100, # number of trees in the forest
+                                random_state = 42, # for reproducible results
+                                n_jobs = -1) # all available CPU cores for faster training
+
+# Fitting the model
+rf_model.fit(X_train, y_train)
+
+# Making predictions
+y_pred = rf_model.predict(X_test) # class labels
+y_prob = rf_model.predict_proba(X_test)[:, 1] # probabilities
+
+# Evaluating performance
+print(f"Accuracy: {accuracy_score(y_test, y_pred):.2f}")
+print(f"Recall:  {recall_score(y_test, y_pred):.2f}")
+print(f"ROC-AUC:  {roc_auc_score(y_test, y_prob):.2f}")
+print("\nClassification Report:\n", classification_report(y_test, y_pred))
+```
+
+## Modeling the data using logistic regression
+
+```{python}
+#| eval: false
+# Scaling features to help the solver converge faster and improve regularization
+# TODO: optional
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# Creating the model
+model = LogisticRegression(max_iter = 1000)
+
+# Fitting the model on the training data
+model.fit(X_train, y_train)
+
+# Making predictions
+y_pred = model.predict(X_test) # class labels
+y_probs = model.predict_proba(X_test) # probabilities
+
+# Evaluating performance
+print(f"Accuracy: {accuracy_score(y_test, y_pred):.2f}")
+print(f"Recall:  {recall_score(y_test, y_pred):.2f}")
+print("\nClassification Report:\n", classification_report(y_test, y_pred))
+```
+
+## Incorporating SHAP for interpretability
+
+```{python}
+#| eval: false
+# Creating the explainer and SHAP values
+explainer = shap.Explainer(model)
+shap_values = explainer(X)
+
+# Visualizing overall feature importance (beeswarm plot)
+shap.plots.beeswarm(shap_values)
+
+# NOTE: a waterfall plot is for a single prediction, which isn't relevant here
+# TODO: beeswarm, bar, and scatter plots are for multiple features on the full dataset
 ```

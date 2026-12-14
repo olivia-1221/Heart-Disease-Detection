@@ -107,148 +107,381 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="loading-packages" class="level2">
 <h2 class="anchored" data-anchor-id="loading-packages">Loading packages</h2>
-<div id="e3df9dbf" class="cell" data-execution_count="1">
+<div id="4379e0e2" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> chisquare</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># import xgboost as xgb</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co"># from scipy.stats import chisquare</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> chi2_contingency</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.feature_selection <span class="im">import</span> f_classif</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> train_test_split</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> StandardScaler</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LogisticRegression</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> accuracy_score, recall_score, roc_auc_score, classification_report</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> xgboost <span class="im">as</span> xgb</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> xgboost <span class="im">import</span> XGBClassifier</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># !pip install "numpy&lt;2.0"</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="co"># %pip install shap</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shap</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+</section>
+<section id="defining-the-data" class="level2">
+<h2 class="anchored" data-anchor-id="defining-the-data">Defining the data</h2>
+<p>The main dataset was the result of merging several datasets from different sources, particularly 4 datasets from the UCI Machine Learn Repository, collected from Cleveland, Hungary, Switzerland, and Long Beach (<code>uci_multi_cleveland</code>, <code>uci_multi_hungary</code>, <code>uci_multi_switzerland</code>, and <code>uci_multi_va long beach</code>), and 3 Kaggle datasets (<code>fedesoriano_heart</code>, <code>kaggle_heart_1025</code>, and <code>heart_disease_1048</code>).</p>
+<p>Note that the description of the main dataset didn’t specify which Kaggle pages that <code>kaggle_heart_1025</code> and <code>heart_disease_1048</code> are from; however, they’re just different variations of the same heart dataset, sourced from the UCI Machine Learn Repository. The creator of the main dataset merged them all together for comprehensiveness then removed duplicate observations. (In the next section, I further clean this main dataset.)</p>
+<p>There are 2283 distinct observations in the main dataset.</p>
+<p>Here are descriptions of the 15 variables:</p>
+<ul>
+<li><code>target</code> - whether the patient has heart disease</li>
+<li><code>age</code> - the patient’s age</li>
+<li><code>sex</code> - the patient’s sex</li>
+<li><code>exang</code> - whether the patient experienced exercise-induced angina, where angina means chest pain</li>
+<li><code>fbs</code> - whether the patient had high fasting blood sugar (&gt;120 mg/dL)</li>
+<li><code>cp</code> - the patient’s chest pain, categorized into 4 levels of decreasing severity: (1) Typical Angina, (2) Atypical Angina, (3) Non-Anginal Pain, and (4) Asymptomatic</li>
+<li><code>thal</code> - the patient’s thalassemia result, categorized into 3 levels: (1) Normal, (2) Fixed Defect, and (3) Reversible Defect</li>
+<li><code>slope</code> - the patient’s ST segment slope during stress test from ECG, categorized into 3 levels: (1) Upsloping (usually normal), (2) Flat (normal), and (3) Downsloping (worst)</li>
+<li><code>restecg</code> - the patient’s resting ECG reading, categorized into 3 levels: (1) Normal, (2) ST-T Abnormality, and (3) LV Hypertrophy</li>
+<li><code>ca</code> - the amount of major coronary arteries visible in fluoroscopy as a category</li>
+<li><code>trestbps</code> - the patient’s resting blood pressure on hospital admission</li>
+<li><code>chol</code> - the patient’s serum cholesterol in mg/dl</li>
+<li><code>thalach</code> - the patient’s maximum heart rate during a stress test</li>
+<li><code>oldpeak</code> - the patient’s ST depression induced by exercise relative to rest</li>
+</ul>
+<p>Notes on the acronyms and medical terminology:</p>
+<ul>
+<li>An ECG is an electrocardiogram, a graph of a heart’s electrical activity.</li>
+<li>An ST is the stretch between the end of the S wave and the start of the T wave in an ECG. A flat ST segment usually means normal recovery between beats.</li>
+<li>ST depression occurs when the ST segment is below the baseline and may indicate heart issues.</li>
+<li>ST-T abnormality is finding unusual shifts in the ST segment.</li>
+<li>LV hypertrophy is a thickening of the muscle walls of the heart’s main pumping chamber, the left ventricle.</li>
+<li>Fluoroscopy is an X-ray imaging technique that can view blood flow.</li>
+</ul>
 </section>
 <section id="cleaning-the-data" class="level2">
 <h2 class="anchored" data-anchor-id="cleaning-the-data">Cleaning the data</h2>
-<p>In the original dataset, everything was of type <code>float64</code> except for <code>age</code>, <code>sex</code>, <code>cp</code>, and <code>target</code>, which were <code>int64</code>. I converted the 4 binary variables into booleans and the 5 categorical variables into category data types. The 5 variables left are numerical (4 are integers and one is a double) so they’re kept as <code>float64</code>. Note that standard NumPy <code>int64</code> can’t store missing values so I kept them as <code>float64</code>.</p>
-<p>Next, I checked for missing values. The columns with the most missing values are <code>ca</code> (1672 missing values) and <code>thal</code> (1547 missing values). A few other columns have missing values too but less of them. TODO: these need to be handled!</p>
-<div id="029ce6bd" class="cell" data-execution_count="2">
+<p>There are 2283 distinct observations in the dataset with no duplicates.</p>
+<p>In the dataset, every variable is of type <code>float64</code> except for <code>age</code>, <code>sex</code>, <code>cp</code>, and <code>target</code>, which were <code>int64</code>. I convert the 4 binary variables into booleans and the 5 categorical variables into category data types. The 5 variables left are numerical (4 are integers and one is a double) so they’re kept as <code>float64</code>. Note that standard NumPy <code>int64</code> can’t store missing values so I kept them as <code>float64</code>.</p>
+<div id="0cc61125" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Loading the data</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> pd.read_csv(<span class="st">"heart_data.csv"</span>) <span class="co"># 2283 rows</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Dropping the source column</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> data.drop(columns <span class="op">=</span> [<span class="st">"source"</span>])</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Checking for duplicated rows</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data.duplicated().sum()) # 0</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Checking for duplicated rows</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data.duplicated().sum()) # 0</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Checking for missing values</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data.isnull().sum()) # it's column-dependent</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Checking data types</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data.dtypes)</span></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Converting binary variables into booleans</span></span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>binary_columns <span class="op">=</span> [<span class="st">"target"</span>, <span class="st">"sex"</span>, <span class="st">"exang"</span>, <span class="st">"fbs"</span>]</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>data[binary_columns] <span class="op">=</span> data[binary_columns].astype(<span class="st">"boolean"</span>)</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Converting categorical variables to categories</span></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>categorical_columns <span class="op">=</span> [<span class="st">"cp"</span>, <span class="st">"thal"</span>, <span class="st">"slope"</span>, <span class="st">"restecg"</span>, <span class="st">"ca"</span>]</span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>data[categorical_columns] <span class="op">=</span> data[categorical_columns].astype(<span class="st">"category"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Converting binary variables to booleans</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>binary_columns <span class="op">=</span> [<span class="st">"target"</span>, <span class="st">"sex"</span>, <span class="st">"exang"</span>, <span class="st">"fbs"</span>]</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>data[binary_columns] <span class="op">=</span> data[binary_columns].astype(<span class="st">"boolean"</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Converting categorical variables to categories</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>categorical_columns <span class="op">=</span> [<span class="st">"cp"</span>, <span class="st">"thal"</span>, <span class="st">"slope"</span>, <span class="st">"restecg"</span>, <span class="st">"ca"</span>]</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>data[categorical_columns] <span class="op">=</span> data[categorical_columns].astype(<span class="st">"category"</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Checking data types</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data.dtypes)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-</section>
-<section id="exploring-the-data" class="level2">
-<h2 class="anchored" data-anchor-id="exploring-the-data">Exploring the data</h2>
-<p>TODO: explain what each variable means</p>
-<section id="examining-variables-individually" class="level3">
-<h3 class="anchored" data-anchor-id="examining-variables-individually">Examining variables individually</h3>
+<p>To start cleaning the data, the 0s in <code>slope</code> and <code>restecg</code> actually represent missing values, and 4 is an invalid value in <code>ca</code>, so I convert these into NaNs.</p>
+<div id="feff62e4" class="cell" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>data[<span class="st">"slope"</span>] <span class="op">=</span> data[<span class="st">"slope"</span>].astype(<span class="st">"float"</span>).replace({<span class="dv">0</span>: np.nan}).astype(<span class="st">"category"</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>data[<span class="st">"restecg"</span>] <span class="op">=</span> data[<span class="st">"restecg"</span>].astype(<span class="st">"float"</span>).replace({<span class="dv">0</span>: np.nan}).astype(<span class="st">"category"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>data[<span class="st">"ca"</span>] <span class="op">=</span> data[<span class="st">"ca"</span>].astype(<span class="st">"float"</span>).replace({<span class="dv">4</span>: np.nan}).astype(<span class="st">"category"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For thalassemia, a fixed defect (Level 2) means that there’s a permanent scar and no blood flow, whereas a reversible defect (Level 3) means that there’s reduced blood flow under stress. Normal thalassemia is Level 1, which means that the levels aren’t in an order of increasing severity; however, I chose not to reorder them, to keep in accordance with the data in its widely used form and because they aren’t going to be interpreted as ordinal categories anyway.</p>
+<p>Moreover, since the dataset is made up of different sources, the thalassemia column has disparities in the encoding values:</p>
+<ul>
+<li><code>fedesoriano_heart</code> [NaN]</li>
+<li><code>heart_disease_1048</code> [NaN]</li>
+<li><code>kaggle_heart_1025</code> [0.0, 1.0, 2.0, 3.0]</li>
+<li><code>uci_multi_cleveland</code> [NaN, 3.0, 6.0, 7.0]</li>
+<li><code>uci_multi_hungary</code> [NaN, 3.0, 6.0, 7.0]</li>
+<li><code>uci_multi_switzerland</code> [NaN, 3.0, 6.0, 7.0]</li>
+<li><code>uci_multi_va_long_beach</code> [NaN, 3.0, 6.0, 7.0]</li>
+</ul>
+<p>In the UCI data, 3 means there’s no defect (it should be 1), 6 means there’s a fixed defect (it should be 2), and 7 means there’s a reversible defect (it should be 3) so I convert the UCI data into this common scheme. I also convert rows in <code>kaggle_heart_1025</code> that are 0s into NaNs since they represent missing values.</p>
+<div id="3a8c0ca9" class="cell" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Turning 0s into NaNs, 3s into 1s, 6s into 2s, and 7s into 3s</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>data[<span class="st">"thal"</span>] <span class="op">=</span> data[<span class="st">"thal"</span>].astype(<span class="bu">float</span>).replace({<span class="dv">0</span>: np.nan, <span class="dv">3</span>: <span class="dv">1</span>, <span class="dv">6</span>: <span class="dv">2</span>, <span class="dv">7</span>: <span class="dv">3</span>}).astype(<span class="st">"category"</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Dropping the source column</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> data.drop(columns <span class="op">=</span> [<span class="st">"source"</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Additionally, note that <code>ca</code> is kept as categorical even though the numbers are direct measures because each level of it is discrete.</p>
+<p>Lastly, I check the distribution of missing values. The columns with the most missing values are <code>ca</code> (1672 missing values) and <code>thal</code> (1547 missing values). A few other columns have missing values too, though less of them. However, XGBoost handles natively missing values by default so I’m letting them be.</p>
+<div id="0d9c1e00" class="cell" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Viewing the distribution of missing values</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(data.isna().<span class="bu">sum</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>age            0
+sex            0
+cp             0
+trestbps      60
+chol         352
+fbs           90
+restecg     1298
+thalach       55
+exang         55
+oldpeak       62
+slope        329
+ca          1676
+thal        1549
+target         0
+dtype: int64</code></pre>
+</div>
+</div>
+<section id="examining-individual-variables" class="level3">
+<h3 class="anchored" data-anchor-id="examining-individual-variables">Examining individual variables</h3>
 <p>The target variable is balanced (54% are 1s) whereas the binary predictor variables are less balanced — 76% of <code>sex</code> are 1s, 35% of <code>exang</code> are 1s, and 19% of <code>fbs</code> are 1s — but that doesn’t matter as much because binary classification methods can usually handle imbalanced predictors better than an imbalanced target.</p>
-<p>As for the 5 continuous variables, there aren’t outliers visible in the histograms, but cholesterol might need have a few very large values between 500 and 600… More investigation is needed to determine which values are reasonable for each variable in terms of their meaning in health.</p>
-<div id="68e7b2ad" class="cell" data-execution_count="3">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Seeing the proportions of 1s for the 4 binary variables</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["target"].mean()) # 0.54</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["sex"].mean()) # 0.76</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["exang"].mean()) # 0.35</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["fbs"].mean()) # 0.19</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating bar plots to view the distribution of values for the 5 categorical features</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(nrows <span class="op">=</span> <span class="dv">2</span>, ncols <span class="op">=</span> <span class="dv">3</span>, figsize <span class="op">=</span> (<span class="dv">14</span>, <span class="dv">9</span>))</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>axes <span class="op">=</span> axes.flatten()</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, column <span class="kw">in</span> <span class="bu">enumerate</span>(categorical_columns):</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    sns.countplot(data, y <span class="op">=</span> column,</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>                order <span class="op">=</span> data[column].value_counts().index,</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>                ax <span class="op">=</span> axes[i], palette <span class="op">=</span> <span class="st">"viridis"</span>, hue <span class="op">=</span> column, legend <span class="op">=</span> <span class="va">False</span>)</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    axes[i].set_title(<span class="ss">f"Distribution of </span><span class="sc">{</span>column<span class="sc">}</span><span class="ss">"</span>)</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    axes[i].set_xlabel(<span class="st">"Count"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="ec8c7d24" class="cell" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Getting the proportions of 1s for the 4 binary variables</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["target"].mean()) # 0.54</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["sex"].mean()) # 0.76</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["exang"].mean()) # 0.35</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="co"># print(data["fbs"].mean()) # 0.19</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>As for the categorical variables, there aren’t constant variables with low variance which wouldn’t be useful for modeling.</p>
+<div id="a749cddf" class="cell" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating bar plots to view the distribution of values for the 5 categorical features</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: why do some have decimal points?</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: order the categories to be in increasing order for readability</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: maybe include bars for missing values</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Getting the figures and axes</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(nrows <span class="op">=</span> <span class="dv">2</span>, ncols <span class="op">=</span> <span class="dv">3</span>, figsize <span class="op">=</span> (<span class="dv">14</span>, <span class="dv">9</span>))</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co"># FLattening the axes in the layout grid</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>axes <span class="op">=</span> axes.flatten()</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Iterating over the categorical columns</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, column <span class="kw">in</span> <span class="bu">enumerate</span>(categorical_columns):</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Plotting one plot per column</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    sns.countplot(data, y <span class="op">=</span> column,</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>                order <span class="op">=</span> data[column].value_counts().index,</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>                ax <span class="op">=</span> axes[i], palette <span class="op">=</span> <span class="st">"viridis"</span>, hue <span class="op">=</span> column, legend <span class="op">=</span> <span class="va">False</span>)</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Setting titles and labels</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    axes[i].set_title(<span class="ss">f"Distribution of </span><span class="sc">{</span>column<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>    axes[i].set_xlabel(<span class="st">"Count"</span>)</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Hiding the one unused subplot slot</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax <span class="kw">in</span> axes[<span class="bu">len</span>(categorical_columns) :]:</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    ax.set_visible(<span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="heart-disease-detection_files/figure-html/cell-4-output-1.png" width="1121" height="745" class="figure-img"></p>
+<p><img src="heart-disease-detection_files/figure-html/cell-8-output-1.png" width="1121" height="745" class="figure-img"></p>
 </figure>
 </div>
 </div>
 </div>
-<div id="0a0e4460" class="cell" data-execution_count="4">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating histograms of the 5 continuous features to check for outliers</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>data.hist(bins <span class="op">=</span> <span class="dv">20</span>, layout <span class="op">=</span> (<span class="dv">2</span>, <span class="dv">3</span>), figsize <span class="op">=</span> (<span class="dv">10</span>, <span class="dv">8</span>), grid <span class="op">=</span> <span class="va">False</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="st">"Distribution of Continuous Features"</span>)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>There aren’t any unusual values in these graphs.</p>
+<p>As for the 5 continuous variables, there aren’t outliers visible in the histograms, but cholesterol has a few very large values between 500 and 600…</p>
+<div id="d4ef17bf" class="cell" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating histograms of the 5 continuous features to check for outliers</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>data.hist(bins <span class="op">=</span> <span class="dv">20</span>, layout <span class="op">=</span> (<span class="dv">3</span>, <span class="dv">2</span>), figsize <span class="op">=</span> (<span class="dv">10</span>, <span class="dv">8</span>), grid <span class="op">=</span> <span class="va">False</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Setting the title and layout</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="heart-disease-detection_files/figure-html/cell-5-output-1.png" width="948" height="757" class="figure-img"></p>
+<p><img src="heart-disease-detection_files/figure-html/cell-9-output-1.png" width="950" height="757" class="figure-img"></p>
 </figure>
 </div>
 </div>
 </div>
+<p>TODO: More investigation is needed to determine which values are reasonable for each variable in terms of their meaning in health… So I researched the reasonable range of these variables to check for outliers… TODO: what does a negative ST depression mean?</p>
 </section>
 <section id="examining-relationships-between-predictors" class="level3">
 <h3 class="anchored" data-anchor-id="examining-relationships-between-predictors">Examining relationships between predictors</h3>
-<div id="eb3644f7" class="cell" data-execution_count="5">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating a correlation matrix of continuous features to check for multicollinearity</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Filtering only for numerical variables</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>numeric_data <span class="op">=</span> data.select_dtypes(include <span class="op">=</span> [<span class="st">"float64"</span>, <span class="st">"int64"</span>])</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Making the correlation matrix</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>corr_matrix <span class="op">=</span> numeric_data.corr()</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Masking the upper triangle to avoid duplicate mirror values</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>mask <span class="op">=</span> np.triu(np.ones_like(corr_matrix, dtype <span class="op">=</span> <span class="bu">bool</span>), k <span class="op">=</span> <span class="dv">1</span>)</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Plotting the heatmap</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>plt.figure(figsize <span class="op">=</span> (<span class="dv">8</span>, <span class="dv">6</span>))</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>sns.heatmap(corr_matrix,</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>            mask <span class="op">=</span> mask,</span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>            annot <span class="op">=</span> <span class="va">True</span>, <span class="co"># numbers inside cells</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>            fmt <span class="op">=</span> <span class="st">".2f"</span>, <span class="co"># 2 decimal places</span></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>            cmap <span class="op">=</span> <span class="st">"coolwarm"</span>, <span class="co"># diverging palette</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>            vmin <span class="op">=</span> <span class="op">-</span><span class="dv">1</span>, vmax <span class="op">=</span> <span class="dv">1</span>, <span class="co"># fixing color scale bounds from -1 to 1</span></span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>            center <span class="op">=</span> <span class="dv">0</span>, <span class="co"># the neutral color is 0</span></span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>            square <span class="op">=</span> <span class="va">True</span>, <span class="co"># square cells</span></span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>            linewidths <span class="op">=</span> <span class="fl">0.5</span>) <span class="co"># gridlines between cells</span></span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="st">"Heatmap of Correlation Matrix"</span>)</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In this correlation matrix of continuous predictors, the largest linear correlation of -0.36 occurs between <code>age</code> and <code>thalach</code>, which doesn’t indicate multicollinearity since it’s not larger than a benchmark value of 0.60. The next-largest correlation is 0.27, which is between <code>age</code> and <code>trestbps</code>.</p>
+<div id="0fc2d448" class="cell" data-execution_count="9">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating a correlation matrix of continuous features to check for multicollinearity</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: enlargen the font size of the numbers</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Filtering only for numerical variables</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>numeric_data <span class="op">=</span> data.select_dtypes(include <span class="op">=</span> [<span class="st">"float64"</span>, <span class="st">"int64"</span>])</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Making the correlation matrix</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>corr_matrix <span class="op">=</span> numeric_data.corr()</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating a mask for the upper triangle to avoid mirror values</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>mask <span class="op">=</span> np.triu(np.ones_like(corr_matrix, dtype <span class="op">=</span> <span class="bu">bool</span>), k <span class="op">=</span> <span class="dv">1</span>)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Plotting the heatmap</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>sns.heatmap(corr_matrix,</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>            mask <span class="op">=</span> mask, <span class="co"># masking the upper triangle</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>            annot <span class="op">=</span> <span class="va">True</span>, <span class="co"># numbers inside cells</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>            fmt <span class="op">=</span> <span class="st">".2f"</span>, <span class="co"># 2 decimal places</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>            cmap <span class="op">=</span> <span class="st">"coolwarm"</span>, <span class="co"># diverging palette</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>            vmin <span class="op">=</span> <span class="op">-</span><span class="dv">1</span>, vmax <span class="op">=</span> <span class="dv">1</span>, <span class="co"># fixing color scale bounds as [-1, 1]</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>            center <span class="op">=</span> <span class="dv">0</span>, <span class="co"># neutral color is 0</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>            square <span class="op">=</span> <span class="va">True</span>, <span class="co"># square cells</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>            linewidths <span class="op">=</span> <span class="fl">0.5</span>) <span class="co"># gridlines between cells</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Setting the title and layout</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="st">"Heatmap of Correlation Matrix"</span>)</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>plt.figure(figsize <span class="op">=</span> (<span class="dv">8</span>, <span class="dv">6</span>))</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="heart-disease-detection_files/figure-html/cell-6-output-1.png" width="658" height="565" class="figure-img"></p>
+<p><img src="heart-disease-detection_files/figure-html/cell-10-output-1.png" width="506" height="431" class="figure-img"></p>
 </figure>
 </div>
 </div>
+<div class="cell-output cell-output-display">
+<pre><code>&lt;Figure size 768x576 with 0 Axes&gt;</code></pre>
+</div>
 </div>
 </section>
-<section id="examining-relationships-between-the-target-variable-and-predictors" class="level3">
-<h3 class="anchored" data-anchor-id="examining-relationships-between-the-target-variable-and-predictors">Examining relationships between the target variable and predictors</h3>
-<div id="415769c8" class="cell" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Conducting Pearson chi-square tests between the target variable and categorical features</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># to test independence between the target and non-negative numerical or categorical features</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="examining-relationships-between-the-predictors-and-heart-disease" class="level3">
+<h3 class="anchored" data-anchor-id="examining-relationships-between-the-predictors-and-heart-disease">Examining relationships between the predictors and heart disease</h3>
+<p>I conduct Chi-Squared tests between heart disease and categorical features to test for independence.</p>
+<div id="65acfcc9" class="cell" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Running a Chi-Squared test on every categorical feature</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> []</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> column <span class="kw">in</span> categorical_columns:</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    contingency_table <span class="op">=</span> pd.crosstab(data[column], data[<span class="st">"target"</span>])</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Extracting the results</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    chi2, p_val, dof, _ <span class="op">=</span> chi2_contingency(contingency_table)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Appending the results to the results list</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    results.append({</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Feature"</span>: column,</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Chi2 Statistic"</span>: <span class="bu">round</span>(chi2, <span class="dv">4</span>),</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        <span class="st">"P-Value"</span>: <span class="bu">round</span>(p_val, <span class="dv">4</span>),</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Significance (p &lt; 0.05)"</span>: p_val <span class="op">&lt;</span> <span class="fl">0.05</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Viewing the results sorted by p-value</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(pd.DataFrame(results).sort_values(by <span class="op">=</span> <span class="st">"P-Value"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   Feature  Chi2 Statistic  P-Value  Significance (p &lt; 0.05)
+0       cp        406.6588   0.0000                     True
+1     thal        192.8147   0.0000                     True
+2    slope        389.7353   0.0000                     True
+3  restecg          5.4616   0.0194                     True
+4       ca          0.0281   0.9988                    False</code></pre>
+</div>
+</div>
+<p>From this output, we see that the only non-significant categorical variable is <code>ca</code>.</p>
+<p>Let’s visualize this in a graph:</p>
+<div id="2e05ead7" class="cell" data-execution_count="11">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>I also conduct some ANOVA tests between heart disease and continuous features to test for independence.</p>
+<div id="b9098feb" class="cell" data-execution_count="12">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Running an ANOVA test on every continuous feature</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>continuous_columns <span class="op">=</span> [<span class="st">"age"</span>, <span class="st">"trestbps"</span>, <span class="st">"chol"</span>, <span class="st">"thalach"</span>, <span class="st">"oldpeak"</span>]</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>f_values, p_values <span class="op">=</span> f_classif(data[continuous_columns], data[<span class="st">"target"</span>])</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Viewing the results sorted by p-value</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Feature"</span>: X.columns,</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"F_Score"</span>: f_values,</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"P-Value"</span>: p_values</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(results).sort_values(by <span class="op">=</span> <span class="st">"P-Value"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Note that since XGBoost in particular naturally splits on informative features, this feature selection process is more for inferential purposes than modeling purposes.</p>
+<p>In the next section, I model the data…</p>
+</section>
+</section>
+<section id="modeling-the-data-using-xgboost" class="level2">
+<h2 class="anchored" data-anchor-id="modeling-the-data-using-xgboost">Modeling the data using XGBoost</h2>
+<div id="35746ef8" class="cell" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Modeling heart disease using XGBoost</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Separating features (X) and the target variable (y)</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> data.drop(columns <span class="op">=</span> [<span class="st">"target"</span>])</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> data[<span class="st">"target"</span>]</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Splitting the data into training and testing sets</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="co"># stratify = y ensures both splits keep the same ratio of 0s and 1s</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>X_train, X_test, y_train, y_test <span class="op">=</span> train_test_split(X, y, test_size <span class="op">=</span> <span class="fl">0.2</span>, random_state <span class="op">=</span> <span class="dv">42</span>, stratify <span class="op">=</span> y)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating the model</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> xgb.XGBClassifier(objective <span class="op">=</span> <span class="st">"binary:logistic"</span>,</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>                        eval_metric <span class="op">=</span> <span class="st">"logloss"</span>,</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>                        n_estimators <span class="op">=</span> <span class="dv">100</span>,</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>                        learning_rate <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>                        max_depth <span class="op">=</span> <span class="dv">4</span>, <span class="co"># maximum depth of a tree</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>                        random_state <span class="op">=</span> <span class="dv">42</span>, <span class="co"># for reproducible results</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>                        enable_categorical <span class="op">=</span> <span class="va">True</span>)</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Fitting the model on the training data</span></span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>model.fit(X_train, y_train)</span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Making both binary and probability predictions</span></span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> model.predict(X_test)</span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>y_prob <span class="op">=</span> model.predict_proba(X_test)[:, <span class="dv">1</span>]</span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a><span class="co"># Evaluating performance</span></span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f'Accuracy: </span><span class="sc">{</span>accuracy_score(y_test, y_pred)<span class="sc">:.2f}</span><span class="ss">'</span>)</span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Recall:  </span><span class="sc">{</span>recall_score(y_test, y_pred)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f'ROC-AUC:  </span><span class="sc">{</span>roc_auc_score(y_test, y_prob)<span class="sc">:.2f}</span><span class="ss">'</span>)</span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">'</span><span class="ch">\n</span><span class="st">Classification Report:</span><span class="ch">\n</span><span class="st">'</span>, classification_report(y_test, y_pred))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-</section>
-<section id="modeling-the-data" class="level2">
-<h2 class="anchored" data-anchor-id="modeling-the-data">Modeling the data</h2>
-<div id="a82d16be" class="cell" data-execution_count="7">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Modeling the target using XGBoost</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Modeling the target using Random Forests</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="modeling-the-data-using-random-forest" class="level2">
+<h2 class="anchored" data-anchor-id="modeling-the-data-using-random-forest">Modeling the data using Random Forest</h2>
+<div id="b9700088" class="cell" data-execution_count="14">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Modeling heart disease using Random Forest</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Converting categorical features to numeric if the data has text columns</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: optional</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="co"># X = pd.get_dummies(X, drop_first = True)</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating the model</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>rf_model <span class="op">=</span> RandomForestClassifier(n_estimators <span class="op">=</span> <span class="dv">100</span>, <span class="co"># number of trees in the forest</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>                                random_state <span class="op">=</span> <span class="dv">42</span>, <span class="co"># for reproducible results</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>                                n_jobs <span class="op">=</span> <span class="op">-</span><span class="dv">1</span>) <span class="co"># all available CPU cores for faster training</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Fitting the model</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>rf_model.fit(X_train, y_train)</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Making predictions</span></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> rf_model.predict(X_test) <span class="co"># class labels</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>y_prob <span class="op">=</span> rf_model.predict_proba(X_test)[:, <span class="dv">1</span>] <span class="co"># probabilities</span></span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Evaluating performance</span></span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Accuracy: </span><span class="sc">{</span>accuracy_score(y_test, y_pred)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Recall:  </span><span class="sc">{</span>recall_score(y_test, y_pred)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"ROC-AUC:  </span><span class="sc">{</span>roc_auc_score(y_test, y_prob)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">Classification Report:</span><span class="ch">\n</span><span class="st">"</span>, classification_report(y_test, y_pred))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-<section id="evaluating-the-models" class="level2">
-<h2 class="anchored" data-anchor-id="evaluating-the-models">Evaluating the models</h2>
-<div id="ca9c43bd" class="cell" data-execution_count="8">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Evaluating the models</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="modeling-the-data-using-logistic-regression" class="level2">
+<h2 class="anchored" data-anchor-id="modeling-the-data-using-logistic-regression">Modeling the data using logistic regression</h2>
+<div id="464bc8dc" class="cell" data-execution_count="15">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Scaling features to help the solver converge faster and improve regularization</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: optional</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>scaler <span class="op">=</span> StandardScaler()</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>X_train <span class="op">=</span> scaler.fit_transform(X_train)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>X_test <span class="op">=</span> scaler.transform(X_test)</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating the model</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> LogisticRegression(max_iter <span class="op">=</span> <span class="dv">1000</span>)</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Fitting the model on the training data</span></span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>model.fit(X_train, y_train)</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Making predictions</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> model.predict(X_test) <span class="co"># class labels</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>y_probs <span class="op">=</span> model.predict_proba(X_test) <span class="co"># probabilities</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Evaluating performance</span></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Accuracy: </span><span class="sc">{</span>accuracy_score(y_test, y_pred)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Recall:  </span><span class="sc">{</span>recall_score(y_test, y_pred)<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">Classification Report:</span><span class="ch">\n</span><span class="st">"</span>, classification_report(y_test, y_pred))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="incorporating-shap-for-model-interpretability" class="level2">
+<h2 class="anchored" data-anchor-id="incorporating-shap-for-model-interpretability">Incorporating SHAP for model interpretability</h2>
+<div id="7170df3f" class="cell" data-execution_count="16">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Creating the explainer and SHAP values</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="co"># explainer = shap.Explainer(model)</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co"># shap_values = explainer(X)</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Visualizing overall feature importance (beeswarm plot)</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="co"># shap.plots.beeswarm(shap_values)</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">NOTE</span><span class="co">: a waterfall plot is for a single prediction, which isn't relevant here</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: beeswarm, bar, and scatter plots are for multiple features on the full dataset</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 
